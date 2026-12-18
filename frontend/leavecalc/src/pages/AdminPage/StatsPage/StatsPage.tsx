@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
-type RequestStat = {
+type StatType = 'CALCULATE' | 'CALENDAR_DAU';
+
+type StatRow = {
   recordDate: string; // '2025-11-19'
+  statType: StatType;
   web: number;
   ios: number;
   android: number;
@@ -10,12 +13,57 @@ type RequestStat = {
 type ApiResponse = {
   status: string;
   message: string;
-  data: RequestStat[];
+  data: StatRow[];
   timestamp: string;
 };
 
+type TabConfig = {
+  key: StatType;
+  label: string;
+  title: string;
+  description: string;
+  totalLabel: string;
+  avgLabel: string;
+  avgUnit: string;
+  tableTitle: string;
+  webSubLabel: string;
+  iosSubLabel: string;
+  androidSubLabel: string;
+};
+
 const API_BASE = import.meta.env.VITE_API_BASE;
-const API_URL = `${API_BASE}/v1/stats`;
+const API_URL = `${API_BASE}/v1/stats?statType=ALL`;
+
+const TABS: TabConfig[] = [
+  {
+    key: 'CALCULATE',
+    label: '연차 계산 요청',
+    title: '요청 통계 (Admin)',
+    description:
+      'LAWDING 연차 계산 요청량(POST /annual-leaves/calculate)을 한눈에 확인할 수 있는 관리자 전용 페이지입니다.',
+    totalLabel: '총 요청 수',
+    avgLabel: '일일 평균 요청 수',
+    avgUnit: '번',
+    tableTitle: '일자별 요청량',
+    webSubLabel: '2025.09.29 ~',
+    iosSubLabel: '2025.09.29 ~',
+    androidSubLabel: '2026.02.19 ~',
+  },
+  {
+    key: 'CALENDAR_DAU',
+    label: '캘린더 DAU',
+    title: '캘린더 DAU 통계 (Admin)',
+    description:
+      '로그인한 사용자가 캘린더·대시보드 등 인증 API를 그날 처음 호출했을 때 1회만 집계한 일별 활성 사용자 수(DAU)입니다.',
+    totalLabel: '총 DAU 합계',
+    avgLabel: '일일 평균 DAU',
+    avgUnit: '명',
+    tableTitle: '일자별 DAU',
+    webSubLabel: '집계 시작 2026.12.18',
+    iosSubLabel: '집계 시작 2026.12.18',
+    androidSubLabel: '집계 시작 2026.12.18',
+  },
+];
 
 function parseDate(dateStr: string): Date {
   const [y, m, d] = dateStr.split('-').map(Number);
@@ -72,9 +120,10 @@ function StatCard({
 }
 
 export default function AdminStatsPage() {
-  const [data, setData] = useState<RequestStat[] | null>(null);
+  const [rows, setRows] = useState<StatRow[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<StatType>('CALCULATE');
 
   useEffect(() => {
     async function load() {
@@ -86,9 +135,9 @@ export default function AdminStatsPage() {
         });
         if (!res.ok) throw new Error('Failed to load stats');
         const json = (await res.json()) as ApiResponse;
-        setData(json.data ?? []);
+        setRows(json.data ?? []);
       } catch (e) {
-        setError('요청 통계 데이터를 불러오지 못했습니다.');
+        setError('통계 데이터를 불러오지 못했습니다.');
       } finally {
         setLoading(false);
       }
@@ -96,8 +145,18 @@ export default function AdminStatsPage() {
     load();
   }, []);
 
+  const tab = useMemo(
+    () => TABS.find((t) => t.key === activeTab) ?? TABS[0],
+    [activeTab],
+  );
+
+  const data = useMemo(
+    () => (rows ?? []).filter((row) => row.statType === activeTab),
+    [rows, activeTab],
+  );
+
   const metrics = useMemo(() => {
-    if (!data || data.length === 0) {
+    if (data.length === 0) {
       return {
         totalWeb: 0,
         totalIos: 0,
@@ -207,15 +266,46 @@ export default function AdminStatsPage() {
                 <path d="M8 18v-4l2-2 2 2 4-4" />
               </svg>
             </div>
-            <h1 className="text-2xl font-bold text-neutral-900 md:text-3xl">요청 통계 (Admin)</h1>
+            <h1 className="text-2xl font-bold text-neutral-900 md:text-3xl">{tab.title}</h1>
           </div>
-          <p className="text-sm text-neutral-500">
-            LAWDING 연차 계산 요청량을 한눈에 확인할 수 있는 관리자 전용 페이지입니다.
-          </p>
+          <p className="text-sm text-neutral-500">{tab.description}</p>
           {metrics.latestDate && (
             <p className="text-xs text-neutral-400">조회일 : {formatKR(todayKR())} (현재 날짜)</p>
           )}
         </header>
+
+        {/* 통계 구분 탭 (CALCULATE / CALENDAR_DAU) */}
+        <div className="mb-6 flex flex-wrap items-center gap-2" role="tablist">
+          {TABS.map((t) => {
+            const count = (rows ?? []).filter((row) => row.statType === t.key).length;
+            const active = t.key === activeTab;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveTab(t.key)}
+                className={
+                  active
+                    ? 'inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm'
+                    : 'inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3.5 py-2 text-sm font-medium text-neutral-600 hover:bg-neutral-50'
+                }
+              >
+                {t.label}
+                <span
+                  className={
+                    active
+                      ? 'rounded-full bg-blue-500 px-1.5 py-[1px] text-[10px] font-medium text-white'
+                      : 'rounded-full bg-neutral-100 px-1.5 py-[1px] text-[10px] font-medium text-neutral-500'
+                  }
+                >
+                  {count}일
+                </span>
+              </button>
+            );
+          })}
+        </div>
 
         {loading && (
           <div className="rounded-xl border border-neutral-200 bg-white px-4 py-6 text-sm text-neutral-500">
@@ -229,38 +319,44 @@ export default function AdminStatsPage() {
           </div>
         )}
 
-        {!loading && !error && data && (
+        {!loading && !error && rows && data.length === 0 && (
+          <div className="rounded-xl border border-neutral-200 bg-white px-4 py-6 text-sm text-neutral-500">
+            아직 {tab.label} 기록이 없습니다.
+          </div>
+        )}
+
+        {!loading && !error && rows && data.length > 0 && (
           <>
             <section className="mb-8 grid gap-3 md:grid-cols-6">
               <StatCard
-                label="총 요청 수"
+                label={tab.totalLabel}
                 value={metrics.totalAll.toLocaleString()}
                 subLabel="총 합계(Web + iOS + Android)"
               />
               <StatCard
                 label="WEB"
                 value={metrics.totalWeb.toLocaleString()}
-                subLabel="2025.09.29 ~"
+                subLabel={tab.webSubLabel}
               />
               <StatCard
                 label="iOS"
                 value={metrics.totalIos.toLocaleString()}
-                subLabel="2025.09.29 ~"
+                subLabel={tab.iosSubLabel}
               />
               <StatCard
                 label="ANDROID"
                 value={metrics.totalAndroid.toLocaleString()}
-                subLabel="2026.02.19 ~"
+                subLabel={tab.androidSubLabel}
               />
               <StatCard
-                label="일일 평균 요청 수"
+                label={tab.avgLabel}
                 value={
                   <div className="flex flex-col">
                     <div className="flex items-baseline gap-1">
                       <span className="text-2xl font-semibold tracking-tight text-neutral-900">
                         {metrics.avgPerDay.toFixed(1)}
                       </span>
-                      <span className="text-[11px] text-neutral-400">번</span>
+                      <span className="text-[11px] text-neutral-400">{tab.avgUnit}</span>
                     </div>
                     <div className="mt-1 text-xs text-neutral-500 break-words">
                       ({metrics.avgWebPerDay.toFixed(1)} + {metrics.avgIosPerDay.toFixed(1)} +{' '}
@@ -280,7 +376,7 @@ export default function AdminStatsPage() {
             <section className="mb-8 grid gap-3 md:grid-cols-[2fr_1fr]">
               <div className="rounded-xl border border-neutral-200 bg-white px-4 py-4 shadow-sm">
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <h2 className="text-sm font-semibold text-neutral-800">최근 30일 요청량</h2>
+                  <h2 className="text-sm font-semibold text-neutral-800">최근 30일 {tab.label}</h2>
                   <span className="rounded-full bg-neutral-100 px-2 py-[2px] text-[11px] text-neutral-500">
                     합계 기준
                   </span>
@@ -290,8 +386,8 @@ export default function AdminStatsPage() {
                   <span className="text-[11px] text-neutral-400"> 개</span>
                 </div>
                 <p className="mt-1 text-[11px] text-neutral-400">
-                  최신 기록일을 포함한 30일 이내의 총 요청 수입니다. (데이터가 30일 미만이면 전체를
-                  기준으로 계산)
+                  최신 기록일을 포함한 30일 이내의 총 합계입니다. (데이터가 30일 미만이면 전체를 기준으로
+                  계산)
                 </p>
               </div>
 
@@ -335,7 +431,7 @@ export default function AdminStatsPage() {
 
             <section className="rounded-xl border border-neutral-200 bg-white px-4 py-4 shadow-sm md:px-5 md:py-5">
               <div className="mb-3 flex items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold text-neutral-800">일자별 요청량</h2>
+                <h2 className="text-sm font-semibold text-neutral-800">{tab.tableTitle}</h2>
                 <span className="text-[11px] text-neutral-400">조회일 기준 내림차순 정렬</span>
               </div>
 
@@ -376,7 +472,7 @@ export default function AdminStatsPage() {
 
                         return (
                           <tr
-                            key={row.recordDate}
+                            key={`${row.statType}-${row.recordDate}`}
                             className="border-t border-neutral-100 hover:bg-neutral-50/60"
                           >
                             <td className="px-3 py-2 text-xs text-neutral-700">
@@ -402,17 +498,17 @@ export default function AdminStatsPage() {
                               )}
                               {row.web === metrics.maxWeb && metrics.maxWeb > 0 && (
                                 <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-[2px] text-[11px] font-medium text-emerald-700">
-                                  WEB 최대 요청
+                                  WEB 최대
                                 </span>
                               )}
                               {row.ios === metrics.maxIos && metrics.maxIos > 0 && (
                                 <span className="inline-flex items-center rounded-full bg-purple-50 px-2 py-[2px] text-[11px] font-medium text-purple-700">
-                                  iOS 최대 요청
+                                  iOS 최대
                                 </span>
                               )}
                               {row.android === metrics.maxAndroid && metrics.maxAndroid > 0 && (
                                 <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-[2px] text-[11px] font-medium text-amber-700">
-                                  ANDROID 최대 요청
+                                  ANDROID 최대
                                 </span>
                               )}
                             </td>
