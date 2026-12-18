@@ -16,7 +16,9 @@ type ApiResponse = {
   timestamp: string;
 };
 
-const API_URL = `${import.meta.env.VITE_API_BASE}/v1/admin/users/stats`;
+// prod(www.lawding.net)에서는 같은 출처의 Nginx Basic Auth 프록시(/v1/admin/)로 호출
+const API_BASE = import.meta.env.PROD ? '' : import.meta.env.VITE_API_BASE;
+const API_URL = `${API_BASE}/v1/admin/users/stats`;
 
 function formatDateTime(value: string | null) {
   if (!value) return '-';

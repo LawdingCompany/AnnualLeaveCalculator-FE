@@ -3,7 +3,8 @@ import ConfirmModal from '../../../components/ConfirmModal/ConfirmModal';
 import DictionaryFormModal from '../../../components/DictionaryFormModal/DictionaryFormModal';
 
 /* ---------- API ---------- */
-const API_BASE = import.meta.env.VITE_API_BASE;
+// prod(www.lawding.net)에서는 같은 출처의 Nginx Basic Auth 프록시(/v1/admin/)로 호출
+const API_BASE = import.meta.env.PROD ? '' : import.meta.env.VITE_API_BASE;
 const CATEGORY_API = `${API_BASE}/v1/admin/dictionary-categories`;
 const DICTIONARY_API = `${API_BASE}/v1/admin/dictionaries`;
 

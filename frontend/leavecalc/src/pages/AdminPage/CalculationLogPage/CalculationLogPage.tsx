@@ -52,7 +52,8 @@ type Filters = {
    API / Utils
 ============================== */
 
-const API_BASE = import.meta.env.VITE_API_BASE;
+// prod(www.lawding.net)에서는 같은 출처의 Nginx Basic Auth 프록시(/v1/admin/)로 호출
+const API_BASE = import.meta.env.PROD ? '' : import.meta.env.VITE_API_BASE;
 const BASE_URL = `${API_BASE}/v1/admin/calculation-logs`;
 
 const PLATFORM_LABEL: Record<string, string> = {

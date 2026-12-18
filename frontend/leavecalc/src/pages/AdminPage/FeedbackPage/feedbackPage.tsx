@@ -23,7 +23,9 @@ type ApiResponse = {
   timestamp: string;
 };
 
-const FEEDBACK_API = `${import.meta.env.VITE_API_BASE}/v1/feedback`;
+// prod(www.lawding.net)에서는 같은 출처의 Nginx Basic Auth 프록시(/v1/admin/)로 호출
+const API_BASE = import.meta.env.PROD ? '' : import.meta.env.VITE_API_BASE;
+const FEEDBACK_API = `${API_BASE}/v1/admin/feedbacks`;
 
 const PLATFORM_LABEL: Record<'ios' | 'web', string> = {
   ios: 'iOS',
